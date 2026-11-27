@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using FluentAssertions.Execution;
 using Octopus.IntegrationTesting.SqlServer.ResetScripts;
 
 namespace Octopus.IntegrationTesting.Tests.SqlServer.ResetScripts;
@@ -7,72 +6,81 @@ namespace Octopus.IntegrationTesting.Tests.SqlServer.ResetScripts;
 public class ResetScriptGeneratorTests
 {
     [Fact]
-    public void CalculateSafeDeleteOrderForTablesWithDependencies_GeneratesSafeOrder()
+    public void CalculateSafeDeleteOrderForTablesWithDependencies_DeletesEachTableAfterEverythingReferringToIt()
     {
-        var table1 = new Table("dbo", "HasNoDependencies");
-        var table2 = new Table("dbo", "HasOneDependency");
-        var table3 = new Table("dbo", "HasOneDependency2");
-        var table4 = new Table("dbo", "HasTwoDependencies");
-        var table5 = new Table("dbo", "DependencyChainRoot");
-        var dependencyOfItself = new Table("dbo", "HasADependencyOnItself");
-        var dependencyOf2 = new Table("dbo", "IsADependencyOfOneThing");
-        var dependencyOf4 = new Table("dbo", "IsADependencyOfOneThing2");
-        var dependencyOf3And4 = new Table("dbo", "IsADependencyOfTwoThings");
-        var dependencyOf5 = new Table("dbo", "DependencyChainLevel1");
-        var dependencyOfDependencyOf5 = new Table("dbo", "DependencyChainLevel2");
+        var unreferenced = new Table("dbo", "Unreferenced");
+        var referencedOnce = new Table("dbo", "ReferencedOnce");
+        var referrerOfOne = new Table("dbo", "ReferrerOfOne");
+        var referencedTwice = new Table("dbo", "ReferencedTwice");
+        var referrerOfTwo = new Table("dbo", "ReferrerOfTwo");
+        var sharedReferrer = new Table("dbo", "SharedReferrer");
+        var chainRoot = new Table("dbo", "ChainRoot");
+        var chainMiddle = new Table("dbo", "ChainMiddle");
+        var chainLeaf = new Table("dbo", "ChainLeaf");
 
-        var tablesWithDependencies = new Dictionary<Table, HashSet<Table>>
-        {
-            [table1] = [],
-            [table2] = [dependencyOf2],
-            [dependencyOf2] = [],
-            [table3] = [dependencyOf3And4],
-            [table4] = [dependencyOf4, dependencyOf3And4],
-            [dependencyOf4] = [],
-            [dependencyOf3And4] = [],
-            [table5] = [dependencyOf5],
-            [dependencyOf5] = [dependencyOfDependencyOf5],
-            [dependencyOfDependencyOf5] = [],
+        var safeOrder = ResetScriptGenerator.CalculateSafeDeleteOrderForTablesWithDependencies(Graph(
+            (unreferenced, []),
+            (referencedOnce, [referrerOfOne]),
+            (referrerOfOne, []),
+            (referencedTwice, [referrerOfTwo, sharedReferrer]),
+            (referrerOfTwo, []),
+            (sharedReferrer, []),
+            (chainRoot, [chainMiddle]),
+            (chainMiddle, [chainLeaf]),
+            (chainLeaf, [])));
 
-            // This is possible if a table has a FK to itself i.e. one row can reference another row in the same table
-            [dependencyOfItself] = [dependencyOfItself],
-        };
+        safeOrder.Should().HaveCount(9).And.Contain(unreferenced);
+        safeOrder.Should().ContainInOrder(referrerOfOne, referencedOnce);
+        safeOrder.Should().ContainInOrder(referrerOfTwo, referencedTwice);
+        safeOrder.Should().ContainInOrder(sharedReferrer, referencedTwice);
+        safeOrder.Should().ContainInOrder(chainLeaf, chainMiddle, chainRoot);
+    }
 
-        // The order should never matter. The important part is the order of each table relative to each other,
-        // therefore the assertions should always pass. To increase confidence, we can repeat the test with 100
-        // different random orders (with an arbitrarily chosen seed just to keep the test deterministic).
-        var random = new Random(6080589);
-        var keyValuePairArray = tablesWithDependencies.ToArray();
+    [Fact]
+    public void CalculateSafeDeleteOrderForTablesWithDependencies_OutputsTheSameOrderRegardlessOfInputOrder()
+    {
+        // The two Alpha tables only differ by schema, so this validates schema is taken into account for the stable ordering
+        var otherAlpha = new Table("other", "Alpha");
 
-        for (var i = 1; i <= 100; ++i)
-        {
-            random.Shuffle(keyValuePairArray);
-            var tablesWithDependenciesShuffled = keyValuePairArray
-                .ToDictionary(kv => kv.Key, kv => kv.Value.ToHashSet());
+        (Table, Table[])[] tables =
+        [
+            (new Table("dbo", "Alpha"), []),
+            (new Table("dbo", "Beta"), []),
+            (otherAlpha, []),
+            (new Table("dbo", "Zulu"), [otherAlpha]),
+        ];
 
-            var safeOrder = ResetScriptGenerator.CalculateSafeDeleteOrderForTablesWithDependencies(tablesWithDependenciesShuffled);
+        var forwards = ResetScriptGenerator.CalculateSafeDeleteOrderForTablesWithDependencies(Graph(tables));
+        var backwards = ResetScriptGenerator.CalculateSafeDeleteOrderForTablesWithDependencies(Graph([.. Enumerable.Reverse(tables)]));
 
-            // Make sure every dependency comes before anything that depends on it
-            using (new AssertionScope($"Iteration {i}"))
-            {
-                safeOrder.Should().Contain(table1).And.Contain(dependencyOfItself);
+        forwards.Should().Equal(backwards);
+    }
 
-                safeOrder.Should()
-                    .ContainInOrder(dependencyOf2, table2);
+    [Fact]
+    public void CalculateSafeDeleteOrderForTablesWithDependencies_GivenASelfReferencingTableIsAlsoReferencedByAnotherTable_DeletesTheOtherTableFirst()
+    {
+        var selfReferencing = new Table("dbo", "SelfReferencing");
+        var referrer = new Table("dbo", "Referrer");
 
-                safeOrder.Should()
-                    .ContainInOrder(dependencyOf3And4, table3);
+        var safeOrder = ResetScriptGenerator.CalculateSafeDeleteOrderForTablesWithDependencies(Graph(
+            (selfReferencing, [selfReferencing, referrer]),
+            (referrer, [])));
 
-                safeOrder.Should()
-                    .ContainInOrder(dependencyOf3And4, table4);
+        safeOrder.Should().Equal(referrer, selfReferencing);
+    }
 
-                safeOrder.Should()
-                    .ContainInOrder(dependencyOf4, table4);
+    /// <summary>Support for circular references hasn't been implemented</summary>
+    [Fact]
+    public void CalculateSafeDeleteOrderForTablesWithDependencies_WhenTablesReferToEachOther_Throws()
+    {
+        var first = new Table("dbo", "First");
+        var second = new Table("dbo", "Second");
 
-                safeOrder.Should()
-                    .ContainInOrder(dependencyOfDependencyOf5, dependencyOf5, table5);
-            }
-        }
+        var calculate = () => ResetScriptGenerator.CalculateSafeDeleteOrderForTablesWithDependencies(Graph(
+            (first, [second]),
+            (second, [first])));
+
+        calculate.Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
@@ -88,4 +96,7 @@ public class ResetScriptGeneratorTests
         ResetScriptGenerator.CalculateSafeDeleteOrderForTablesWithDependencies(graph)
             .Should().BeEquivalentTo([selfReferencing, unreferenced]);
     }
+
+    static IReadOnlyDictionary<Table, IReadOnlySet<Table>> Graph(params (Table Table, Table[] Dependencies)[] tables)
+        => tables.ToDictionary(t => t.Table, t => (IReadOnlySet<Table>)t.Dependencies.ToHashSet());
 }

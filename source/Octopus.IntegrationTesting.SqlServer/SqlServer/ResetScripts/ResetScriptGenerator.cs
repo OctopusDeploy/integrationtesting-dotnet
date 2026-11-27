@@ -85,7 +85,7 @@ public sealed class ResetScriptGenerator(SqlConnection sqlConnection, SqlTransac
         return (safeDeleteOrder, deleteScript);
     }
 
-    async Task<Dictionary<Table, HashSet<Table>>> GetTablesAndTheirDependencies(CancellationToken cancellationToken)
+    async Task<IReadOnlyDictionary<Table, IReadOnlySet<Table>>> GetTablesAndTheirDependencies(CancellationToken cancellationToken)
     {
         await using var getTableDependenciesCommand = new SqlCommand(
             """
@@ -123,7 +123,7 @@ public sealed class ResetScriptGenerator(SqlConnection sqlConnection, SqlTransac
     /// Builds the dependency graph from one row per foreign key referencing each table, or a single row with no
     /// dependency for a table that nothing references.
     /// </summary>
-    internal static Dictionary<Table, HashSet<Table>> BuildDependencyGraph(IEnumerable<(Table Table, Table? Dependency)> rows)
+    internal static IReadOnlyDictionary<Table, IReadOnlySet<Table>> BuildDependencyGraph(IEnumerable<(Table Table, Table? Dependency)> rows)
     {
         var tablesWithDependencies = new Dictionary<Table, HashSet<Table>>();
 
@@ -140,10 +140,10 @@ public sealed class ResetScriptGenerator(SqlConnection sqlConnection, SqlTransac
             if (dependency is { } d) dependencies.Add(d);
         }
 
-        return tablesWithDependencies;
+        return tablesWithDependencies.ToDictionary(kv => kv.Key, kv => (IReadOnlySet<Table>)kv.Value);
     }
 
-    internal static List<Table> CalculateSafeDeleteOrderForTablesWithDependencies(Dictionary<Table, HashSet<Table>> tablesWithDependencies)
+    internal static List<Table> CalculateSafeDeleteOrderForTablesWithDependencies(IReadOnlyDictionary<Table, IReadOnlySet<Table>> tablesWithDependencies)
     {
         // Super naive and inefficient way to get a reliable deletion order respecting foreign key
         // relationships, definitely possible to do something better although probably not important as the
