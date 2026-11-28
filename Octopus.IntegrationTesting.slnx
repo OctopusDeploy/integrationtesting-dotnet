@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/source/">
+    <Project Path="source/Octopus.IntegrationTesting.SqlServer/Octopus.IntegrationTesting.SqlServer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Octopus.IntegrationTesting.SqlServer.Tests/Octopus.IntegrationTesting.SqlServer.Tests.csproj" />
+  </Folder>
+</Solution>

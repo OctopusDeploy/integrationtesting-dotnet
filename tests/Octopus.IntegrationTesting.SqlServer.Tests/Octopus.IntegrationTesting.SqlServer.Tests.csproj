@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPublishable>false</IsPublishable>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Octopus.IntegrationTesting.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Like Octopus.IntegrationTesting.SqlServer, this assembly is intended to be extracted from Octopus Server,
+    so it must not reference any other Octopus project. The Octopus Server test analyzers require test classes
+    to use base classes and attributes from Octopus.Tests.Common, so they are removed here.
+  -->
+  <ItemGroup>
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\Octopus.Server.RoslynAnalyzers\Octopus.Server.RoslynAnalyzers.csproj" />
+    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\Octopus.Server.RoslynCodeFixes\Octopus.Server.RoslynCodeFixes.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" Version="7.2.2" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <ProjectReference Include="..\..\source\Octopus.IntegrationTesting.SqlServer\Octopus.IntegrationTesting.SqlServer.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="FluentAssertions" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
