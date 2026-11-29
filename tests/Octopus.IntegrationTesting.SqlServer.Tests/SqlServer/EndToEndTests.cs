@@ -10,7 +10,7 @@ namespace Octopus.IntegrationTesting.Tests.SqlServer;
 /// created from scratch by <see cref="CreateShopDatabase"/>, is pooled, modified, reset, snapshotted and backed up.
 /// </summary>
 /// <remarks>
-/// The SQL Server is found through the same environment variables as the Octopus Server integration tests:
+/// The SQL Server is found through environment variables:
 /// SQL_IntegrationTest_Instance (defaults to "(local)"), SQL_IntegrationTest_Username and
 /// SQL_IntegrationTest_Password. Leave the username and password unset to use Windows authentication.
 /// SQL_IntegrationTest_SnapshotPath may name a directory on the SQL Server for backups; otherwise the server's

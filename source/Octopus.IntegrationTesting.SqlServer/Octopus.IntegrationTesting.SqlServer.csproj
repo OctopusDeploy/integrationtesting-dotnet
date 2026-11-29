@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <IsPublishable>false</IsPublishable>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -10,8 +9,7 @@
   </PropertyGroup>
 
   <!--
-    This assembly is intended to be extracted from Octopus Server and shared with other codebases.
-    It must not reference any other Octopus project, and its only package dependency is the SQL Server client.
+    Its only package dependency is the SQL Server client.
     It is one assembly for now. The plan is to split it into a core Octopus.IntegrationTesting assembly (the root folder)
     and satellite assemblies for each database engine, starting with Octopus.IntegrationTesting.SqlServer (the SqlServer folder).
     Everything specific to SQL Server must live under the SqlServer folder, and the root folder must not refer to it.

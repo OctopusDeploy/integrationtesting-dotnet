@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-
 namespace Octopus.IntegrationTesting;
 
 /// <summary>
@@ -157,8 +155,6 @@ public sealed class IsolatedEnvironmentPool<TApplication>(
         await WaitForInitializationToFinish();
     }
 
-    [SuppressMessage("Octopus", "OCT1029:AsyncMethodsMustTakeACancellationToken",
-        Justification = "Not applicable for disposal")]
     async Task WaitForInitializationToFinish()
     {
         if (initializationTask is not null)

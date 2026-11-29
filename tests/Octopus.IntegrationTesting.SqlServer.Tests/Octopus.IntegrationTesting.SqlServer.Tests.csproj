@@ -8,16 +8,6 @@
     <RootNamespace>Octopus.IntegrationTesting.Tests</RootNamespace>
   </PropertyGroup>
 
-  <!--
-    Like Octopus.IntegrationTesting.SqlServer, this assembly is intended to be extracted from Octopus Server,
-    so it must not reference any other Octopus project. The Octopus Server test analyzers require test classes
-    to use base classes and attributes from Octopus.Tests.Common, so they are removed here.
-  -->
-  <ItemGroup>
-    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\Octopus.Server.RoslynAnalyzers\Octopus.Server.RoslynAnalyzers.csproj" />
-    <ProjectReference Remove="$(MSBuildThisFileDirectory)..\Octopus.Server.RoslynCodeFixes\Octopus.Server.RoslynCodeFixes.csproj" />
-  </ItemGroup>
-
   <ItemGroup>
     <PackageReference Include="FluentAssertions" Version="7.2.2" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
