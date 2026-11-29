@@ -8,6 +8,19 @@
     <RootNamespace>Octopus.IntegrationTesting</RootNamespace>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PackageId>Octopus.IntegrationTesting.SqlServer</PackageId>
+    <Authors>Octopus Deploy</Authors>
+    <Company>Octopus Deploy</Company>
+    <Copyright>Octopus Deploy Pty Ltd</Copyright>
+    <Description>Fast, isolated SQL Server databases for integration tests: a pool of databases which are reset between tests, with snapshots and disk backups.</Description>
+    <PackageTags>integration-testing;testing;sql-server;database</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/OctopusDeploy/integrationtesting-dotnet</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/OctopusDeploy/integrationtesting-dotnet</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
   <!--
     Its only package dependency is the SQL Server client.
     It is one assembly for now. The plan is to split it into a core Octopus.IntegrationTesting assembly (the root folder)
