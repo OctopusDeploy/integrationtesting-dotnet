@@ -1,8 +1,8 @@
-# Reference:
+# Reference
 
-### Isolated environments
+## Isolated environments
 
-A test is isolated when nothing it does can be seen by another test. Two things make that hard for an integration test: the data it leaves in the database, and the state it leaves in memory (singletons, caches, configuration). This library deals with both.
+A test is isolated when nothing it does can be seen by another test. Two things make that hard for an integration test: the data it leaves in the database, and the state it leaves in memory (singletons, caches, configuration). This library resets the database, and manages the application's lifecycle by creating a fresh instance for each test and disposing it afterwards. Making sure the application keeps no state outside that instance is up to you.
 
 An `IsolatedEnvironmentPool<TApplication>` holds a number of *environments*. Each `IsolatedEnvironment<TApplication>` pairs:
 
@@ -24,7 +24,7 @@ Bringing up the pool is made fast by doing the expensive work once:
 
 Both caches are tied to a *schema state identifier* that you provide, such as a hash of your schema migrations. When it changes, they are rebuilt.
 
-### Database backup and restore
+## Database backup and restore
 
 The backup and restore code is useful by itself, and does not depend on the pool:
 
@@ -116,7 +116,7 @@ finally
 
 Make sure the test has finished all of its work before returning. The reset needs to lock the tables it empties, so a transaction or background task which is still running will block it. When that happens the reset fails with a `DatabaseResetTimeoutException`, which lists the sessions holding locks and the SQL they last ran.
 
-A reset which fails in the background has nobody waiting on it, so the pool holds on to the exception and surfaces it from `Lease`, to whichever test happens to be leasing next. The environment it failed on never comes back to the pool. While other environments are free, `Lease` keeps handing them out; once a `Lease` would have to wait for one, it throws the exception instead, and so does every `Lease` after that. That way the rest of the run fails quickly rather than hanging. A reset which fails because the test run is shutting down is ignored.
+A reset which fails in the background has nobody waiting on it, so the pool holds on to the exception and surfaces it from `Lease`. The environment it failed on never comes back to the pool. While other environments are free, `Lease` keeps handing them out; any `Lease` which would have to wait for one throws the exception instead. Environments which fail to be created in the background, after `Initialize` has returned, are reported the same way. That way the rest of the run fails quickly rather than hanging. A reset which fails because the test run is shutting down is ignored.
 
 ## Speeding up later test runs
 
@@ -154,7 +154,7 @@ ResetScriptStore = new FileResetScriptStore(
 
 The default is `InMemoryResetScriptStore`, which regenerates the script on every run. To keep it somewhere else, implement `IResetScriptStore`.
 
-If a stored script fails when it is run, the pool calls `Invalidate` on the store before the failure is reported, in case the script itself is the problem. An `IResetScriptStore` must make sure that `TryLoad` returns null after `Invalidate`, so that the next test run generates the script again. It doesn't have to affect the script the current run has already loaded.
+If a stored script fails when it is run, `SqlServerTestDatabase` calls `Invalidate` on the store before the failure is reported, in case the script itself is the problem. This happens for any failure other than cancellation, including a `DatabaseResetTimeoutException`, so a test which leaves locks behind also causes the next run to regenerate the script. An `IResetScriptStore` must make sure that `TryLoad` returns null after `Invalidate`, so that the next test run generates the script again. It doesn't have to affect the script the current run has already loaded.
 
 ## Customising the clean state
 
@@ -181,11 +181,15 @@ ResetScriptGenerationOptions = new ResetScriptGenerationOptions
 },
 ```
 
+Excluded tables are not emptied by a reset, but they still take part in working out the order to delete tables in. Circular foreign keys between excluded tables are still not supported, and an excluded table with a foreign key to an included table will make the reset fail when it deletes the referenced rows.
+
 Rows excluded by `RowFilters` are also deleted from each freshly created or restored database, and `AfterResetAdditionalSql` is run against it, so a database looks the same on its first use as it does after a reset.
 
 ### Rewriting values as they are captured
 
-`ISqlGenerationHelper` formats every value written into a captured script, which makes it the place to rewrite them. Wrap `SqlServerSqlGenerationHelper`, the default implementation:
+`ISqlGenerationHelper` formats every value written into a captured script, which makes it the place to rewrite them. Wrap `SqlServerSqlGenerationHelper`, the default implementation.
+
+The same helper is used to capture [snapshots](#snapshots), so a rewrite applies to them too. The example below would replace every date written by a test's setup with the epoch when that state is snapshotted. If that matters, make the rewrite selective, e.g. by checking the column or the value.
 
 ```csharp
 public sealed class FixedDatesSqlHelper : ISqlGenerationHelper
@@ -231,7 +235,7 @@ await environment.Reset(snapshot, cancellationToken);
 pool.Return(environment);
 ```
 
-A snapshot holds the contents of the database but not its schema, and does not reset counters such as identity columns. `environment.Reset(cancellationToken)`, without a snapshot, returns to the clean state part-way through a test.
+A snapshot holds the contents of the database but not its schema, and does not reset counters such as identity columns. It is captured with the same `IncludeTable` and `SqlGenerationHelper` as the clean state, so excluded tables are not captured, but `RowFilters` are ignored. `environment.Reset(cancellationToken)`, without a snapshot, returns to the clean state part-way through a test.
 
 `environment.Application` is replaced by every reset, so read it from the environment each time rather than holding on to it.
 
@@ -312,4 +316,5 @@ The first run creates the database from scratch and backs it up. Later runs rest
 - Tables must be deletable in an order which satisfies their foreign keys. Circular foreign key relationships between tables are not supported.
 - Backups use `BACKUP DATABASE ... TO DISK`, which needs a SQL Server whose disk you control. It is not available on Azure SQL Database; use `NoBackupStrategy`, the default, or your own `IDatabaseBackupStrategy` there.
 - `SqlServerSqlGenerationHelper` formats the built-in scalar column types. It does not support `sql_variant`, `vector`, or CLR types such as `geography` and `hierarchyid`; capturing a table with a column of one of those types throws. Supply your own `ISqlGenerationHelper` to handle them.
+- Rows are captured with an `ORDER BY` on every column, which SQL Server does not allow for `xml`, `text`, `ntext` and `image` columns. Capturing a table which has rows and a column of one of those types fails.
 - Database and backup names are written into SQL as they are given. They are expected to come from your test code, not from anything untrusted.

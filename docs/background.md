@@ -1,10 +1,10 @@
-## Background
+# Background
 
 The topic of what exactly constitutes a Unit Test vs an Integration Test is nuanced, but in general, a Unit Test works entirely with in-memory objects. It does not have a connection to a SQL database and it should not mutate any external state beyond the scope of the unit test.
 
 There are many techniques to extract core logic into separate functions and components, so it can be tested by unit tests. One example is the Repository pattern, where we create an abstraction over the persistence layer, allowing unit tests to provide an in-memory fake or mock object as a stand-in for the database.
 
-In Octopus Server - like the majority of database-backed application - correctness depends not just on the application code being correct, but the SQL statements the code issues against the database. Exercising the application with a stand-in for the database only covers half of the picture.
+In Octopus Server - like the majority of database-backed applications - correctness depends not just on the application code being correct, but the SQL statements the code issues against the database. Exercising the application with a stand-in for the database only covers half of the picture.
 
 We end up needing to have a class of tests which execute on top of a real SQL database, to cover the parts where SQL correctness is important.
 
@@ -12,7 +12,7 @@ We end up needing to have a class of tests which execute on top of a real SQL da
 
 The problem with testing on top of a real database is that it can be **slow** and very prone to having **flaky tests**.
 
-Octopus Server historically took a path which seems to be common, it plays out in many other codebases any programming language:
+Octopus Server historically took a path which seems to be common, it plays out in many other codebases in any programming language:
 
 - Start by having a small set of tests which create one database. Tests execute against this single database, which is fine.
 - As the number and complexity of tests grow, two problems gradually creep up on the codebase, often at the same time:
@@ -28,7 +28,7 @@ We had a large number (roughly 7,000) of what we called "Shared-Cluster Integrat
 
 - We would launch a single shared Octopus Server instance; This was essentially a full Server with all subsystems active, running in an end-to-end-test style manner, but inside the test process so tests could access components from the server's IOC container.
 - To achieve test isolation, we would give each test its own [Space](https://octopus.com/docs/administration/spaces/) (A space is a permission/isolation boundary within Server)
-- We would then exercise each piece of functionality by either resolving relevant compoonents from the IOC container and invoking them, or by issuing HTTP requests to the REST API.
+- We would then exercise each piece of functionality by either resolving relevant components from the IOC container and invoking them, or by issuing HTTP requests to the REST API.
 
 ## Key problems
 
@@ -39,7 +39,7 @@ We had a large number (roughly 7,000) of what we called "Shared-Cluster Integrat
 
 ## A new approach
 
-Our primary idea was could we create a test framework where:
+Our primary idea was: could we create a test framework where:
 - Background work was not permitted
 - Each test was given an entire server instance and database of its own
 - To achieve parallelism, create and use multiple databases rather than sharing a single one
@@ -47,6 +47,6 @@ Our primary idea was could we create a test framework where:
 
 The key problem becomes, **how do you efficiently set up an entire server instance and clean database, 7000 times in a test run?**
 
-Achieving isolation at the application level depends a lot on the specifics of how your code is structured, such as how it uses IOC containers, singleton/shared data, and more. How we achieve it for Octopus Server it is outside the scope of this library. 
+Achieving isolation at the application level depends a lot on the specifics of how your code is structured, such as how it uses IOC containers, singleton/shared data, and more. How we achieve it for Octopus Server is outside the scope of this library. 
 
 This library gives us the database half of that picture, in a re-usable form. The [README](../README.md) and [Reference](./reference.md) contain more information.

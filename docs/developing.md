@@ -1,21 +1,28 @@
 # Developing this library
 
-### Running Tests
+## Running Tests
 
 To run the EndToEndTests locally, you'll need to set some environment variables to allow the tests to connect to a SQL Server:
 
 | Variable | Purpose |
 | - | - |
-| `SQL_IntegrationTest_Instance` | The database host, e.g. `localhost` |
-| `SQL_IntegrationTest_Username` | username to use to connect, e.g. `sa` |
-| `SQL_IntegrationTest_Password` | password to use to connect |
+| `SQL_IntegrationTest_Instance` | The database host, e.g. `localhost`. Defaults to `(local)` |
+| `SQL_IntegrationTest_Username` | Username to use to connect, e.g. `sa` |
+| `SQL_IntegrationTest_Password` | Password to use to connect |
+| `SQL_IntegrationTest_SnapshotPath` | Optional. A directory on the SQL Server machine to write backups to. If unset, the server's default backup directory is used, which needs SQL Server 2019 or later |
+
+On Windows, leave the username and password unset to connect with Windows authentication. Otherwise, set both.
 
 Note the SQL user you supply here must have privileges to create databases.
-The test run will create databases named `IntegrationTesting-EndToEnd-pool-N` and `IntegrationTesting-EndToEnd-customised-N` where N is a zero-based number.
 
-It won't delete them itself; you may wish to clean up after it.
+The test run creates a number of databases prefixed with `IntegrationTesting-EndToEnd-`, and drops most of them when it finishes. It leaves behind:
 
-### Folder Structure
+- the databases `IntegrationTesting-EndToEnd-pool-1` and `IntegrationTesting-EndToEnd-customised-1`
+- backup files named `IntegrationTesting-EndToEnd-pool`, `-customised`, `-later-run` and `-standalone`, on the SQL Server's disk
+
+You may wish to clean these up.
+
+## Folder Structure
 
 | Folder | Namespace | Contents |
 |---|---|---|
@@ -26,11 +33,11 @@ It won't delete them itself; you may wish to clean up after it.
 | `docs` | | Documentation |
 
 > [!IMPORTANT]
-> Nothing in the root folder may reference anything in the `SqlServer` folder. The `SqlServer` folder may be extracted into a separate assembly in future, leaving the root folder as a database-agnostic core. See [Future Direction](#where-this-is-heading).
+> Nothing in the root folder may reference anything in the `SqlServer` folder. The `SqlServer` folder may be extracted into a separate assembly in future, leaving the root folder as a database-agnostic core. See [Future Direction](#future-direction).
 
 The only package the assembly depends on is `Microsoft.Data.SqlClient`.
 
-### Future Direction
+## Future Direction
 
 For now this is a single assembly, to keep things simple. The intended future is to split it:
 
