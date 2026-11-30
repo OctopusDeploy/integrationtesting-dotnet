@@ -94,6 +94,8 @@ await pool.Initialize(size: 6, cancellationToken);
 
 A pool one larger than the number of tests you run concurrently works well, because resetting happens in the background while the next test is already running.
 
+Your test framework must limit how many tests hold an environment at once, not just how many threads are running, and some parallelism settings can hang the run. See [Configuring test frameworks](configuring-test-frameworks.md).
+
 ### 4. Lease an environment in each test
 
 ```csharp
@@ -112,7 +114,7 @@ finally
 }
 ```
 
-**Always return what you lease**, including when the test or its setup fails. An environment which is never returned is gone for the rest of the run, and once they are all gone every remaining test waits forever. In practice, put the lease and the return in your test framework's per-test setup and teardown, in a base class, so that test authors can't get it wrong.
+**Always return what you lease**, including when the test or its setup fails. An environment which is never returned is gone for the rest of the run, and once they are all gone every remaining test waits forever. In practice, put the lease and the return in your test framework's per-test setup and teardown, in a base class, so that test authors can't get it wrong. [Configuring test frameworks](configuring-test-frameworks.md) has examples for xUnit.net and NUnit.
 
 Make sure the test has finished all of its work before returning. The reset needs to lock the tables it empties, so a transaction or background task which is still running will block it. When that happens the reset fails with a `DatabaseResetTimeoutException`, which lists the sessions holding locks and the SQL they last ran.
 

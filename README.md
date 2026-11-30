@@ -5,6 +5,7 @@ This library supports our Isolated Integration Testing in Octopus Server and oth
 It provides functionality for efficiently creating a pool of databases which enables multiple integration tests to run in parallel, providing a clean database to each test.
 
 - To use the library, see [Reference](docs/reference.md)
+- To set up xUnit.net or NUnit so that parallel tests can't exhaust the pool, see [Configuring test frameworks](docs/configuring-test-frameworks.md)
 - For an explanation of why we created the library, and the historic context surrounding it, see [Background](docs/background.md)
 - If you're interested in modifying the code see [Developing this library](docs/developing.md)
 
