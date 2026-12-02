@@ -49,11 +49,16 @@ public sealed class SqlServerTestDatabaseProvider(PooledDatabaseOptions options)
                 await database.ExecuteInTransaction(differences, cancellationToken);
             }
         }
-        finally
+        catch
         {
-            // Once one db is done, start letting everyone through as they now have a backup they can use
-            provisioningGate.Release();
+            // If something went wrong there may be no backup, so let the next attempt go alone, otherwise everyone
+            // could end up racing to create their own backup
+            provisioningGate.LetNextConsumerThroughAlone();
+            throw;
         }
+
+        // Once we know one db is up successfully we can let everyone through, as there should be a backup available
+        provisioningGate.LetEveryoneThrough();
 
         return database;
     }
@@ -115,7 +120,15 @@ public sealed class SqlServerTestDatabaseProvider(PooledDatabaseOptions options)
         public async Task Wait(CancellationToken cancellationToken) =>
             await await Task.WhenAny(taskCompletionSource.Task, semaphore.WaitAsync(cancellationToken));
 
-        public void Release() => taskCompletionSource.TrySetResult();
+        public void LetEveryoneThrough() => taskCompletionSource.TrySetResult();
+
+        // In case of an error, this can be used to keep going one-at-a-time
+        public void LetNextConsumerThroughAlone()
+        {
+            if (taskCompletionSource.Task.IsCompleted) return;
+
+            semaphore.Release();
+        }
     }
 }
 
